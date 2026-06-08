@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>Mi Transformación 💥</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#080810;color:#f0f0f0;font-family:-apple-system,'Segoe UI',sans-serif;min-height:100vh;padding-bottom:90px;overflow-x:hidden}
+button{border:none;cursor:pointer;font-family:inherit;outline:none;-webkit-appearance:none}
+input{font-family:inherit;-webkit-appearance:none}
+.sx{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.sx::-webkit-scrollbar{display:none}
+.card{background:#111;border-radius:16px;border:1px solid #1e1e1e;padding:14px;margin-bottom:10px}
+.pb{height:3px;background:#1a1a1a;border-radius:3px;overflow:hidden}
+.pf{height:100%;border-radius:3px;transition:width .5s}
+.tag{font-size:9px;padding:2px 6px;border-radius:4px;display:inline-block;text-transform:uppercase;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SK='fitplan_v5';
+const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const DC=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const COLS=['#FF6B6B','#FF9F43','#54A0FF','#5F27CD','#00D2D3','#1DD1A1','#636e72'];
+const TC={gluteos:'#FF9F43',espalda:'#5F27CD',core:'#54A0FF',cardio:'#FF6B6B',brazos:'#00D2D3',postura:'#1DD1A1'};
+
+// ── SUPLEMENTOS con lógica por día ─────────────────────────────────────────
+// Cada día tiene su stack exacto: {nombre, cantidad, cuando, como, porqué}
+function getSuplementosDia(di){
+  // Días de gym: 1(Mar), 3(Jue) → entrenan fuerte
+  // Días de casa: 0(Lun-baile), 2(Mié), 4(Vie)
+  // Descanso: 5(Sáb), 6(Dom)
+  const esGym=[1,3].includes(di);
+  const esCasa=[0,2,4].includes(di);
+  const esDescanso=[5,6].includes(di);
+  const esBaile=di===0;
+
+  const base=[
+    {
+      n:'Colágeno + vitamina C',
+      cantidad:'10g colágeno + 1g vit C',
+      cuando:'Al levantarte, en ayunas',
+      como:'Disuelve en un vaso de agua tibia. Tómalo antes de desayunar.',
+      por:'Mejora piel, reduce celulitis, fortalece espalda y articulaciones. Siempre en ayunas para mejor absorción.',
+      color:'#FF9F43'
+    },
+    {
+      n:'Magnesio glicinato',
+      cantidad:'300-400mg',
+      cuando:'Antes de dormir',
+      como:'1 cápsula o polvo con un vaso de agua. Mínimo 30 min antes de dormir.',
+      por:'Mejora la calidad del sueño y la recuperación muscular. Los músculos crecen mientras duermes.',
+      color:'#5F27CD'
+    },
+  ];
+
+  if(esGym||esBaile){
+    base.push({
+      n:'Creatina monohidratada',
+      cantidad:'5g',
+      cuando:'Con el desayuno o antes de entrenar',
+      como:'Mezcla en agua, jugo o leche vegetal. No necesita "carga". Tómala todos los días aunque no entrenes.',
+      por:'Aumenta fuerza y volumen muscular. Esencial los días de gym para rendir más y crecer más.',
+      color:'#FF6B6B'
+    });
+    base.push({
+      n:'Proteína vegetal en polvo',
+      cantidad:'25-30g (1 scoop)',
+      cuando:esBaile?'Después del baile (antes de 30 min)':'Dentro de los 30 min después del gym',
+      como:'Mezcla con 250ml de agua o leche vegetal. Agita bien.',
+      por:'La ventana anabólica post-entreno es clave para que los glúteos y espalda crezcan. No te la saltes.',
+      color:'#1DD1A1'
+    });
+  } else if(esCasa){
+    base.push({
+      n:'Creatina monohidratada',
+      cantidad:'5g',
+      cuando:'Con el desayuno',
+      como:'Mezcla en agua o leche vegetal. Tómala todos los días, no solo cuando entrenas fuerte.',
+      por:'La creatina funciona por saturación acumulada. Tomar todos los días es lo que da resultados.',
+      color:'#FF6B6B'
+    });
+    base.push({
+      n:'Proteína vegetal en polvo',
+      cantidad:'25g (1 scoop)',
+      cuando:'Después del ejercicio de casa',
+      como:'Mezcla con agua. En días de HIIT es especialmente importante para recuperar.',
+      por:'Los días de casa también consumen músculo. La proteína ayuda a reparar y crecer.',
+      color:'#1DD1A1'
+    });
+  } else {
+    // Descanso
+    base.push({
+      n:'Creatina monohidratada',
+      cantidad:'5g',
+      cuando:'Con el desayuno',
+      como:'Mezcla en agua. Los días de descanso también se toma para mantener los niveles.',
+      por:'La creatina necesita tomarse diario para funcionar. No la saltes los fines de semana.',
+      color:'#FF6B6B'
+    });
+  }
+
+  base.push({
+    n:'Omega-3',
+    cantidad:'1-2 cápsulas (1g c/u)',
+    cuando:'Con el almuerzo',
+    como:'Con comida para evitar que repita. Con grasa se absorbe mejor.',
+    por:'Reduce inflamación muscular, ayuda a quemar grasa y mejora la piel.',
+    color:'#54A0FF'
+  });
+
+  return base;
+}
+
+// ── NUTRICIÓN POR DÍA ──────────────────────────────────────────────────────
+function getNutricionDia(di){
+  const planes={
+    0:{ // Lunes - baile
+      titulo:'Día de baile 🕺',
+      tip:'Necesitas energía sostenida para 3h de baile. Carbos son tus aliados hoy.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'Avena con leche vegetal + plátano + 1 cda maní. O 2 huevos + tostada integral + fruta.'},
+        {t:'Almuerzo (antes de las 3pm)',e:'🍽️',d:'Arroz + lentejas o pollo + ensalada grande. Plato completo con carbos — los necesitas para el baile.'},
+        {t:'Pre-baile (5:30–6pm)',e:'⚡',d:'Plátano + 1 cda maní. O arroz pequeño con huevo. NADA muy pesado, solo energía rápida.'},
+        {t:'Durante el baile',e:'💧',d:'Agua cada 30 min mínimo. Puedes llevar una fruta pequeña para el intermedio.'},
+        {t:'Post-baile (antes de 30 min)',e:'💪',d:'Proteína vegetal en polvo con agua o leche vegetal. Tu shake de recuperación.'},
+        {t:'Cena (ligera)',e:'🌙',d:'Sopa de verduras + huevo o atún. O tortilla de huevo + vegetales. Nada pesado a esta hora.'},
+      ]
+    },
+    1:{ // Martes - gym glúteos
+      titulo:'Día de gym pesado 🏋️',
+      tip:'Hoy entrenas los glúteos fuerte. Proteína y carbos son prioridad.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'2-3 huevos revueltos + tostada integral + fruta. O avena con leche vegetal + maní.'},
+        {t:'Pre-gym (30-60 min antes)',e:'⚡',d:'Plátano + maní. O arroz pequeño + proteína ligera. Carbos para energía, proteína para no catabolizar.'},
+        {t:'Post-gym (dentro de 30 min)',e:'💪',d:'Shake de proteína vegetal (25-30g) con agua o leche vegetal. Inmediatamente después. Este momento es crítico para que las nalgas crezcan.'},
+        {t:'Almuerzo',e:'🍽️',d:'Arroz + lentejas o atún + ensalada grande. Plato completo. Si el gym fue en la mañana, este es tu post-entreno sólido.'},
+        {t:'Merienda',e:'🍎',d:'Fruta + nueces. O huevo duro + pepino.'},
+        {t:'Cena',e:'🌙',d:'Sopa o ensalada grande + atún o 2 huevos. Liviana pero con proteína.'},
+      ]
+    },
+    2:{ // Miércoles - casa cardio
+      titulo:'Día de cardio en casa 🏠',
+      tip:'Cardio + core en casa. Día moderado, no necesitas tantos carbos.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'2 huevos + tostada integral + fruta. O yogur griego + granola + fresas (si te cae bien de mañana).'},
+        {t:'Pre-ejercicio (si entrenas tarde)',e:'⚡',d:'Fruta + nueces. O plátano solo. Algo liviano 30 min antes.'},
+        {t:'Post-ejercicio',e:'💪',d:'Shake de proteína vegetal (25g) con agua. O 2 huevos revueltos + vegetales.'},
+        {t:'Almuerzo',e:'🍽️',d:'Quinoa o arroz + vegetales salteados + huevo o atún. Más verduras que carbos hoy.'},
+        {t:'Merienda',e:'🍎',d:'Fruta + nueces o maní.'},
+        {t:'Cena',e:'🌙',d:'Ensalada grande con atún y aguacate. O sopa de verduras + huevo.'},
+      ]
+    },
+    3:{ // Jueves - gym espalda
+      titulo:'Día de gym pesado 🏋️',
+      tip:'Entrenas espalda y brazos. Similar al martes: proteína es prioridad.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'2-3 huevos + tostada integral + fruta. O avena con leche vegetal + maní.'},
+        {t:'Pre-gym (30-60 min antes)',e:'⚡',d:'Plátano + maní. O pan integral + huevo. Carbos para energía en el gym.'},
+        {t:'Post-gym (dentro de 30 min)',e:'💪',d:'Shake proteína vegetal (25-30g) con agua o leche vegetal. Crítico para recuperar espalda y brazos.'},
+        {t:'Almuerzo',e:'🍽️',d:'Arroz + lentejas o pollo + ensalada. Plato completo con carbos moderados.'},
+        {t:'Merienda',e:'🍎',d:'Fruta + nueces. O huevo duro.'},
+        {t:'Cena',e:'🌙',d:'Tortilla de huevo + vegetales salteados. O sopa + atún.'},
+      ]
+    },
+    4:{ // Viernes - HIIT casa
+      titulo:'Día de HIIT 🔥',
+      tip:'HIIT quema mucha energía. Necesitas carbos antes y proteína después.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'Avena con leche vegetal + plátano + maní. Carbos complejos para aguantar el HIIT.'},
+        {t:'Pre-HIIT (30 min antes)',e:'⚡',d:'Plátano o fruta con un poco de maní. Liviano para no sentirte pesada bailando o saltando.'},
+        {t:'Post-HIIT (dentro de 30 min)',e:'💪',d:'Shake proteína vegetal (25g) con agua. El HIIT quema músculo si no recuperas rápido.'},
+        {t:'Almuerzo',e:'🍽️',d:'Arroz + legumbres + ensalada grande. Repones energía y nutres músculos.'},
+        {t:'Merienda',e:'🍎',d:'Fruta + nueces.'},
+        {t:'Cena',e:'🌙',d:'Ensalada grande + atún o huevos. Cena ligera y con proteína.'},
+      ]
+    },
+    5:{ // Sábado - descanso activo
+      titulo:'Día de descanso activo 🚶',
+      tip:'Tu cuerpo está recuperando. Come limpio y bien, sin excesos.',
+      comidas:[
+        {t:'Desayuno (cuando te despiertes)',e:'🌅',d:'Lo que quieras de lo habitual. Huevos, avena, fruta. Sin prisa.'},
+        {t:'Almuerzo',e:'🍽️',d:'Arroz + lentejas o pollo + ensalada. Plato normal, no hay necesidad de carbos extra.'},
+        {t:'Merienda',e:'🍎',d:'Fruta + nueces. O yogur griego.'},
+        {t:'Cena',e:'🌙',d:'Liviana. Sopa, ensalada con proteína, o lo que tengas simple y limpio.'},
+      ]
+    },
+    6:{ // Domingo - descanso total
+      titulo:'Día de descanso total 😴',
+      tip:'Come bien, sin excesos. Prepara mentalmente la semana.',
+      comidas:[
+        {t:'Desayuno',e:'🌅',d:'Normal y tranquilo. Huevos, fruta, lo que quieras.'},
+        {t:'Almuerzo',e:'🍽️',d:'Come bien sin exagerar. Si puedes preparar algo de comida para la semana, mejor.'},
+        {t:'Cena',e:'🌙',d:'Liviana. Duerme bien esta noche — mañana empieza la semana.'},
+      ]
+    },
+  };
+  return planes[di];
+}
+
+// ── EJERCICIOS ─────────────────────────────────────────────────────────────
+const RUT={
+  gluteos_gym:[
+    {n:'Hip Thrust con barra',s:'4',r:'12-15',nota:'⭐ Tu #1 para nalgas. Apóyate en banco, baja el peso lento.',t:'gluteos'},
+    {n:'Sentadilla con barra',s:'4',r:'12',nota:'Baja despacio, sube con fuerza desde los glúteos.',t:'gluteos'},
+    {n:'Peso muerto rumano',s:'3',r:'12',nota:'Siente el estiramiento en femorales.',t:'gluteos'},
+    {n:'Abducción de cadera (máquina)',s:'3',r:'20',nota:'Sin impulso, control total.',t:'gluteos'},
+    {n:'Prensa pies altos',s:'3',r:'15',nota:'Pies arriba en la plataforma = más glúteo.',t:'gluteos'},
+    {n:'Plancha',s:'3',r:'40 seg',nota:'Core apretado todo el tiempo.',t:'core'},
+  ],
+  espalda_gym:[
+    {n:'Jalón al pecho (polea alta)',s:'4',r:'12',nota:'⭐ Jala al pecho, no a la nuca. Activa toda la espalda.',t:'espalda'},
+    {n:'Remo con mancuerna',s:'4',r:'12',nota:'⭐ Aprieta omóplatos al subir. Elimina gordos de espalda.',t:'espalda'},
+    {n:'Face pull (polea media)',s:'3',r:'15',nota:'Define espalda alta, corrige joroba.',t:'postura'},
+    {n:'Superman en suelo',s:'3',r:'15',nota:'Extensión de espalda. Fundamental para postura.',t:'postura'},
+    {n:'Extensión de tríceps en polea',s:'3',r:'15',nota:'Codos fijos, extiende completamente.',t:'brazos'},
+    {n:'Curl de bíceps con mancuernas',s:'3',r:'12',nota:'Control en la bajada.',t:'brazos'},
+    {n:'Plancha + toques de hombro',s:'3',r:'20 toques',nota:'Caderas quietas.',t:'core'},
+  ],
+  cardio_core_casa:[
+    {n:'Marcha + rodillas al pecho',s:'4',r:'3 min',nota:'Mueve brazos activamente.',t:'cardio'},
+    {n:'Mountain climbers',s:'3',r:'30 rep',nota:'Rápido pero controlado.',t:'cardio'},
+    {n:'Crunch bicicleta',s:'3',r:'20 rep',nota:'Oblicuos = cintura definida.',t:'core'},
+    {n:'Leg raise',s:'3',r:'15',nota:'Abdomen inferior.',t:'core'},
+    {n:'Superman',s:'3',r:'15',nota:'Espalda y postura.',t:'postura'},
+    {n:'Plancha lateral',s:'2 c/lado',r:'25 seg',nota:'Cadera arriba siempre.',t:'core'},
+  ],
+  hiit_casa:[
+    {n:'Burpees',s:'4',r:'10',nota:'30 seg descanso entre series.',t:'cardio'},
+    {n:'Jump squat',s:'4',r:'15',nota:'Aterriza suave doblando rodillas.',t:'gluteos'},
+    {n:'Donkey kicks',s:'3 c/lado',r:'20',nota:'Talón al techo, activa glúteo.',t:'gluteos'},
+    {n:'Fire hydrant',s:'3 c/lado',r:'20',nota:'Glúteo medio = nalga más redonda.',t:'gluteos'},
+    {n:'Crunch piernas elevadas',s:'3',r:'20',nota:'Abdomen bajo.',t:'core'},
+    {n:'Cardio libre',s:'1',r:'5 min',nota:'Baila, salta, lo que quieras.',t:'cardio'},
+  ],
+  gluteos_casa:[
+    {n:'Hip thrust con mochila (libros)',s:'4',r:'20',nota:'⭐ Apóyate en sofá. Más peso = más glúteo.',t:'gluteos'},
+    {n:'Sentadilla profunda',s:'5',r:'20',nota:'Lenta y profunda.',t:'gluteos'},
+    {n:'Donkey kicks',s:'4 c/lado',r:'20',nota:'Rodilla doblada, talón al techo.',t:'gluteos'},
+    {n:'Fire hydrant',s:'3 c/lado',r:'20',nota:'Glúteo medio.',t:'gluteos'},
+    {n:'Puente de glúteos con pausa',s:'4',r:'20',nota:'Aprieta 2 seg arriba.',t:'gluteos'},
+    {n:'Sentadilla sumo',s:'3',r:'20',nota:'Pies bien abiertos.',t:'gluteos'},
+  ],
+  espalda_casa:[
+    {n:'Superman',s:'4',r:'20',nota:'⭐ Mejor para espalda en casa. Muy lento.',t:'postura'},
+    {n:'Remo invertido bajo mesa',s:'4',r:'12',nota:'Acuéstate bajo mesa sólida, agarra borde y jala.',t:'espalda'},
+    {n:'Pull-apart con toalla',s:'3',r:'20',nota:'Toalla estirada, abre brazos hacia los lados.',t:'espalda'},
+    {n:'Extensión de espalda en suelo',s:'3',r:'15',nota:'Manos en nuca, levanta pecho del suelo.',t:'postura'},
+    {n:'Plancha',s:'3',r:'40 seg',nota:'Core estable.',t:'core'},
+  ],
+  baile:[
+    {n:'Clase de baile (6:30–9:30pm)',s:'—',r:'3 horas',nota:'⭐ Cardio intenso completo. Hidratate cada 30 min.',t:'cardio'},
+  ],
+  descanso_activo:[
+    {n:'Caminata rápida',s:'—',r:'30-45 min',nota:'Ritmo cómodo, no agotador.',t:'cardio'},
+    {n:'Estiramientos glúteos y espalda',s:'—',r:'15 min',nota:'Pigeon pose, cat-cow, child\'s pose.',t:'postura'},
+  ],
+};
+
+const POSTURA_DIA=[
+  {n:'Chin tucks',s:'—',r:'10 rep',nota:'Barbilla hacia atrás (como hacer papada). 3 seg. Cada vez que uses el cel.',t:'postura',p:true},
+  {n:'Cat-Cow',s:'—',r:'10 rep',nota:'En 4 apoyos. Inhala arqueando, exhala redondeando la espalda.',t:'postura',p:true},
+  {n:"Child's Pose",s:'—',r:'1 min',nota:'Brazos al frente, frente al suelo. Respira profundo.',t:'postura',p:true},
+  {n:'Wall angels',s:'—',r:'10 rep',nota:'Pegada a la pared, brazos W → Y sin despegarte.',t:'postura',p:true},
+];
+
+const PLAN=[
+  {dia:'Lunes',e:'🕺',c:COLS[0],r:'baile',tipo:'Baile',nota:'Come carbos 1h antes. El baile ya es cardio intenso.',
+   pb:{sinBaile:{label:'Sin clase de baile',re:'🏠',r:'gluteos_casa',nota:'Sin baile: glúteos en casa.'}}},
+  {dia:'Martes',e:'🏋️',c:COLS[1],r:'gluteos_gym',tipo:'Gym — Glúteos',nota:'60-90 seg descanso entre series. ~55 min.',
+   pb:{sinGym:{label:'Sin gym hoy',re:'🏠',r:'gluteos_casa',nota:'Glúteos en casa con mochila.'}}},
+  {dia:'Miércoles',e:'🏠',c:COLS[2],r:'cardio_core_casa',tipo:'Casa — Cardio + Core',nota:'30-40 min. Sin equipo.',
+   pb:{conGym:{label:'Puedo ir al gym',re:'🏋️',r:'espalda_gym',nota:'¡Gym! Espalda + brazos.'}}},
+  {dia:'Jueves',e:'🏋️',c:COLS[3],r:'espalda_gym',tipo:'Gym — Espalda',nota:'Remo y jalón son los más importantes.',
+   pb:{sinGym:{label:'Sin gym hoy',re:'🏠',r:'espalda_casa',nota:'Espalda en casa con mesa y toalla.'}}},
+  {dia:'Viernes',e:'🏠',c:COLS[4],r:'hiit_casa',tipo:'Casa — HIIT',nota:'30-35 min. Solo espacio.',
+   pb:{conGym:{label:'Puedo ir al gym',re:'🏋️',r:'gluteos_gym',nota:'¡Gym extra! Refuerzo glúteos.'}}},
+  {dia:'Sábado',e:'🚶',c:COLS[5],r:'descanso_activo',tipo:'Descanso Activo',nota:'El descanso es parte del plan.',pb:{}},
+  {dia:'Domingo',e:'😴',c:COLS[6],r:null,tipo:'Descanso Total',nota:'Los músculos crecen aquí. Duerme 7-8h.',pb:{}},
+];
+
+// ── ESTADO ─────────────────────────────────────────────────────────────────
+function loadSt(){try{const s=localStorage.getItem(SK);return s?JSON.parse(s):{ch:{},peso:[],fotos:[],skipped:{},adj:{}};}catch{return{ch:{},peso:[],fotos:[],skipped:{},adj:{}};}}
+function saveSt(){try{localStorage.setItem(SK,JSON.stringify(ST));}catch{}}
+
+let ST=loadSt();
+let TAB='hoy';
+let DA=(()=>{const d=new Date().getDay();return d===0?6:d-1;})();
+let PBM={};
+let SKIPM=null;
+let EXPM=null;
+let EXPS=null; // expanded suplemento idx
+let SHOWP=false;
+let DAYTAB={}; // per-day subtab: 'ejercicios'|'nutricion'|'suplementos'
+
+function WK(){const d=new Date(),j=new Date(d.getFullYear(),0,1);return d.getFullYear()+'-W'+Math.ceil(((d-j)/864e5+j.getDay()+1)/7);}
+const wk=WK();
+
+function getRutina(di){
+  const pb=PBM[di];
+  const rn=(pb&&PLAN[di].pb[pb])?PLAN[di].pb[pb].r:PLAN[di].r;
+  return rn?(RUT[rn]||[]):[];
+}
+function getEjs(di){if(di===6)return[];return[...getRutina(di),...POSTURA_DIA];}
+function isDone(di,ei){return!!ST.ch[wk+'-'+di+'-'+ei];}
+function toggle(di,ei){const k=wk+'-'+di+'-'+ei;ST.ch[k]=!ST.ch[k];saveSt();render();}
+
+function getProg(di){
+  const ejs=getEjs(di);
+  if(!ejs.length)return{c:0,t:0,pct:100};
+  const c=ejs.filter((_,i)=>isDone(di,i)).length;
+  return{c,t:ejs.length,pct:Math.round(c/ejs.length*100)};
+}
+
+function skipDay(di){
+  ST.skipped[wk+'-'+di]=true;
+  for(let i=di+1;i<6;i++){if(!ST.skipped[wk+'-'+i]){ST.adj[wk+'-'+di]={diaIdx:i,msg:'Movido al '+DIAS[i]};break;}}
+  saveSt();SKIPM=null;render();
+}
+function undoSkip(di){delete ST.skipped[wk+'-'+di];delete ST.adj[wk+'-'+di];saveSt();render();}
+function getRec(di){
+  return Object.entries(ST.adj||{}).filter(([k,v])=>v&&v.diaIdx===di&&k.startsWith(wk)).map(([k,v])=>{
+    const si=parseInt(k.replace(wk+'-',''));
+    return{label:'Recuperación del '+DIAS[si],ejs:(RUT[PLAN[si]?.r]||[]).slice(0,3)};
+  });
+}
+function calcStats(){
+  const s={gluteos:0,espalda:0,core:0,cardio:0};
+  PLAN.forEach((d,di)=>{(RUT[d.r]||[]).forEach((ej,ei)=>{if(isDone(di,ei)&&ej.t&&s[ej.t]!==undefined)s[ej.t]++;});});
+  return s;
+}
+
+// ── DOM HELPERS ───────────────────────────────────────────────────────────
+function h(tag,attrs,ch){
+  const el=document.createElement(tag);
+  if(attrs)Object.entries(attrs).forEach(([k,v])=>{
+    if(k==='style'&&typeof v==='object')Object.assign(el.style,v);
+    else if(k.startsWith('on'))el.addEventListener(k.slice(2).toLowerCase(),v);
+    else if(k==='cls')el.className=v;
+    else el.setAttribute(k,v);
+  });
+  if(ch)(Array.isArray(ch)?ch:[ch]).forEach(c=>{
+    if(c==null||c===false)return;
+    el.appendChild(typeof c==='string'||typeof c==='number'?document.createTextNode(String(c)):c);
+  });
+  return el;
+}
+function div(style,ch){return h('div',{style},ch);}
+function txt(t,style){return h('div',{style},t);}
+
+// ── RENDER PRINCIPAL ───────────────────────────────────────────────────────
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML='';
+  const col=COLS[DA];
+
+  // HEADER
+  app.appendChild(h('div',{style:{background:`linear-gradient(135deg,${col}18,#080810 65%)`,borderBottom:`1px solid ${col}28`,padding:'18px 16px 12px',position:'sticky',top:0,zIndex:30,backdropFilter:'blur(14px)',WebkitBackdropFilter:'blur(14px)'}},[
+    h('div',{style:{maxWidth:480,margin:'0 auto',display:'flex',justifyContent:'space-between',alignItems:'flex-end'}},[
+      h('div',null,[
+        txt('TU PLAN',{fontSize:9,letterSpacing:3,color:col,textTransform:'uppercase',marginBottom:1}),
+        txt('Transformación Total 💥',{fontSize:18,fontWeight:900,background:`linear-gradient(90deg,#fff 50%,${col})`,WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}),
+      ]),
+      txt(new Date().toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short'}),{fontSize:10,color:'#555'}),
+    ]),
+  ]));
+
+  const wrap=h('div',{style:{maxWidth:480,margin:'0 auto',padding:'0 14px'}});
+  app.appendChild(wrap);
+
+  // TABS principales
+  const tabsDiv=h('div',{cls:'sx',style:{padding:'10px 0'}});
+  [['hoy','📅 Hoy'],['semana','🗓 Semana'],['nutricion','🥗 Nutrición'],['suplementos','💊 Suplementos'],['progreso','📊 Progreso']].forEach(([id,lbl])=>{
+    tabsDiv.appendChild(h('button',{
+      style:{whiteSpace:'nowrap',padding:'7px 14px',borderRadius:20,border:TAB===id?`1px solid ${col}`:'1px solid #2a2a2a',background:TAB===id?`${col}18`:'transparent',color:TAB===id?col:'#666',fontSize:12,fontWeight:600},
+      onClick:()=>{TAB=id;render();}
+    },lbl));
+  });
+  wrap.appendChild(tabsDiv);
+
+  // Selector días (hoy y semana)
+  if(TAB==='hoy'||TAB==='semana'){
+    const dr=h('div',{cls:'sx',style:{marginBottom:12}});
+    PLAN.forEach((d,i)=>{
+      const{pct}=getProg(i);const skip=!!ST.skipped[wk+'-'+i];const active=DA===i&&TAB==='hoy';
+      const btn=h('div',{
+        style:{flex:'0 0 auto',width:44,height:54,borderRadius:12,border:active?`2px solid ${d.c}`:'1px solid #2a2a2a',background:active?`${d.c}18`:'#111',color:active?d.c:'#555',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:2,position:'relative',userSelect:'none'},
+        onClick:()=>{DA=i;TAB='hoy';render();}
+      },[
+        txt(DC[i],{fontSize:10,fontWeight:700}),
+        txt(skip?'❌':pct===100&&d.r?'✅':d.e,{fontSize:12}),
+      ]);
+      if(pct>0&&pct<100){const b=h('div',{style:{position:'absolute',bottom:4,left:4,right:4,height:2,background:'#1a1a1a',borderRadius:2}});b.appendChild(h('div',{style:{width:pct+'%',height:'100%',background:d.c,borderRadius:2}}));btn.appendChild(b);}
+      dr.appendChild(btn);
+    });
+    wrap.appendChild(dr);
+  }
+
+  if(TAB==='hoy')renderHoy(wrap,col);
+  else if(TAB==='semana')renderSemana(wrap);
+  else if(TAB==='nutricion')renderNutricionGeneral(wrap);
+  else if(TAB==='suplementos')renderSuplGeneral(wrap);
+  else if(TAB==='progreso')renderProgreso(wrap);
+
+  // MODAL skip
+  if(SKIPM!==null){
+    const ov=h('div',{style:{position:'fixed',inset:0,background:'rgba(0,0,0,.85)',zIndex:100,display:'flex',alignItems:'flex-end',justifyContent:'center'},onClick:()=>{SKIPM=null;render();}});
+    const mo=h('div',{style:{background:'#111',borderRadius:'20px 20px 0 0',padding:24,width:'100%',maxWidth:480,border:'1px solid #2a2a2a'},onClick:e=>e.stopPropagation()},[
+      txt('¿No puedes entrenar hoy?',{fontSize:16,fontWeight:800,color:'#fff',marginBottom:8}),
+      txt('Tranquila. Los ejercicios más importantes se mueven al siguiente día disponible para que igual cumplas tus metas esta semana. 💪',{fontSize:13,color:'#888',marginBottom:20,lineHeight:1.6}),
+      h('button',{style:{width:'100%',background:'#FF6B6B',borderRadius:12,padding:14,fontSize:14,fontWeight:800,color:'#fff',marginBottom:10},onClick:()=>skipDay(SKIPM)},'Sí, marcar como no completado'),
+      h('button',{style:{width:'100%',background:'transparent',border:'1px solid #2a2a2a',borderRadius:12,padding:14,fontSize:13,color:'#888'},onClick:()=>{SKIPM=null;render();}},'Cancelar'),
+    ]);
+    ov.appendChild(mo);app.appendChild(ov);
+  }
+}
+
+// ── HOY ────────────────────────────────────────────────────────────────────
+function renderHoy(wrap,col){
+  const d=PLAN[DA];
+  const pb=PBM[DA];const pbInfo=pb&&d.pb[pb]?d.pb[pb]:null;
+  const ejs=getEjs(DA);
+  const{c:comp,t:tot,pct}=getProg(DA);
+  const skipped=!!ST.skipped[wk+'-'+DA];
+  const rec=getRec(DA);
+  const dtab=DAYTAB[DA]||'ejercicios';
+  const nutDia=getNutricionDia(DA);
+  const suplDia=getSuplementosDia(DA);
+
+  // Card principal
+  const card=h('div',{style:{background:'#111',borderRadius:18,border:`1px solid ${col}28`,overflow:'hidden',marginBottom:12}});
+
+  // Header card
+  const top=h('div',{style:{background:`linear-gradient(90deg,${col}22,transparent)`,padding:'14px 16px 10px'}});
+  const tr=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}});
+  tr.appendChild(h('div',null,[
+    txt(d.dia+' '+d.e,{fontSize:18,fontWeight:900,color:'#fff'}),
+    txt(pbInfo?pbInfo.label:d.tipo,{fontSize:13,color:col,marginTop:1}),
+  ]));
+  if(DA!==6){
+    const pd=h('div',{style:{textAlign:'right'}});
+    pd.appendChild(txt(pct+'%',{fontSize:20,fontWeight:900,color:col}));
+    pd.appendChild(txt(comp+'/'+tot,{fontSize:10,color:'#555'}));
+    tr.appendChild(pd);
+  }
+  top.appendChild(tr);
+  if(DA!==6){const b=h('div',{style:{marginTop:8}});const pb2=h('div',{cls:'pb'});pb2.appendChild(h('div',{cls:'pf',style:{width:pct+'%',background:col}}));b.appendChild(pb2);top.appendChild(b);}
+  card.appendChild(top);
+
+  // Botones Plan B + skip
+  if(!skipped&&d.r&&DA!==6){
+    const br=h('div',{style:{display:'flex',gap:6,padding:'10px 16px',borderBottom:'1px solid #181818',flexWrap:'wrap'}});
+    Object.entries(d.pb||{}).forEach(([key,info])=>{
+      const active=PBM[DA]===key;
+      br.appendChild(h('button',{
+        style:{fontSize:11,padding:'6px 11px',borderRadius:10,border:active?`1px solid ${col}`:'1px solid #2a2a2a',background:active?`${col}18`:'#0d0d0d',color:active?col:'#888',fontWeight:600},
+        onClick:()=>{PBM[DA]=active?null:key;render();}
+      },(active?'✓ ':'')+info.re+' '+info.label));
+    });
+    br.appendChild(h('button',{style:{fontSize:11,padding:'6px 11px',borderRadius:10,border:'1px solid #FF6B6B44',background:'#FF6B6B11',color:'#FF6B6B',fontWeight:600},onClick:()=>{SKIPM=DA;render();}},'❌ No pude hoy'));
+    card.appendChild(br);
+  }
+
+  // Nota del día
+  card.appendChild(h('div',{style:{padding:'8px 16px',background:'#0d0d0d',borderBottom:'1px solid #181818'}},
+    txt('📌 '+(pbInfo?pbInfo.nota:d.nota),{fontSize:11,color:'#666',lineHeight:1.5})
+  ));
+
+  // SUB-TABS del día
+  if(DA!==6){
+    const stDiv=h('div',{style:{display:'flex',borderBottom:'1px solid #181818'}});
+    [['ejercicios','💪 Ejercicios'],['nutricion','🥗 Nutrición'],['suplementos','💊 Suplementos']].forEach(([id,lbl])=>{
+      const active=dtab===id;
+      stDiv.appendChild(h('button',{
+        style:{flex:1,padding:'10px 4px',fontSize:11,fontWeight:600,border:'none',borderBottom:active?`2px solid ${col}`:'2px solid transparent',background:'transparent',color:active?col:'#555',cursor:'pointer'},
+        onClick:()=>{DAYTAB[DA]=id;render();}
+      },lbl));
+    });
+    card.appendChild(stDiv);
+  }
+
+  // CONTENIDO según subtab
+  if(skipped){
+    const sk=h('div',{style:{padding:16,textAlign:'center'}});
+    sk.appendChild(txt('😴',{fontSize:24,marginBottom:6}));
+    sk.appendChild(txt('Día marcado como no completado',{fontSize:13,color:'#888',marginBottom:8}));
+    const adjInfo=ST.adj[wk+'-'+DA];
+    if(adjInfo)sk.appendChild(txt('🔄 '+adjInfo.msg,{fontSize:12,color:'#FF9F43',marginBottom:8}));
+    sk.appendChild(h('button',{style:{fontSize:11,padding:'6px 14px',borderRadius:10,border:'1px solid #1DD1A1',background:'#1DD1A111',color:'#1DD1A1'},onClick:()=>undoSkip(DA)},'↩️ Sí pude, deshacer'));
+    card.appendChild(sk);
+  } else if(DA===6){
+    const r=h('div',{style:{padding:'20px 16px',textAlign:'center'}});
+    r.appendChild(txt('😴',{fontSize:32,marginBottom:8}));
+    r.appendChild(txt('Descanso Total',{fontSize:14,fontWeight:700,color:'#fff',marginBottom:4}));
+    r.appendChild(txt('Los músculos crecen aquí. Come bien, duerme 7-8h y prepárate para la semana.',{fontSize:12,color:'#888',lineHeight:1.6}));
+    card.appendChild(r);
+  } else if(dtab==='ejercicios'){
+    const el=h('div',{style:{padding:'0 16px'}});
+    const mainEjs=ejs.filter(e=>!e.p);
+    mainEjs.forEach((ej,i)=>el.appendChild(mkEj(ej,i,DA,col,i===mainEjs.length-1&&!ejs.some(e=>e.p)&&!rec.length)));
+    const postEjs=ejs.filter(e=>e.p);
+    if(postEjs.length){
+      el.appendChild(txt('🧍 Postura diaria',{margin:'12px 0 4px',fontSize:10,color:'#5F27CD',fontWeight:700,letterSpacing:2,textTransform:'uppercase'}));
+      postEjs.forEach((ej,i)=>el.appendChild(mkEj(ej,mainEjs.length+i,DA,'#5F27CD',i===postEjs.length-1&&!rec.length)));
+    }
+    rec.forEach((r,ri)=>{
+      el.appendChild(txt('🔄 '+r.label,{margin:'12px 0 4px',fontSize:10,color:'#FF9F43',fontWeight:700,letterSpacing:2,textTransform:'uppercase'}));
+      r.ejs.forEach((ej,ei)=>el.appendChild(mkEj(ej,ejs.length+ri*10+ei,DA,'#FF9F43',ei===r.ejs.length-1)));
+    });
+    el.appendChild(h('div',{style:{height:12}}));
+    card.appendChild(el);
+  } else if(dtab==='nutricion'){
+    // Nutrición del día
+    const nl=h('div',{style:{padding:'0 16px 16px'}});
+    nl.appendChild(h('div',{style:{marginTop:12,marginBottom:8,padding:'10px 12px',background:`${col}11`,borderRadius:10,border:`1px solid ${col}22`}},[
+      txt(nutDia.titulo,{fontSize:13,fontWeight:800,color:'#fff',marginBottom:3}),
+      txt('💡 '+nutDia.tip,{fontSize:11,color:'#888',lineHeight:1.5}),
+    ]));
+    nutDia.comidas.forEach(c=>{
+      const cm=h('div',{style:{marginBottom:10}});
+      cm.appendChild(h('div',{style:{display:'flex',gap:6,alignItems:'center',marginBottom:4}},[
+        txt(c.e,{fontSize:16}),
+        txt(c.t,{fontSize:12,fontWeight:700,color:'#fff'}),
+      ]));
+      cm.appendChild(txt(c.d,{fontSize:12,color:'#bbb',paddingLeft:22,lineHeight:1.5,paddingBottom:8,borderBottom:'1px solid #181818'}));
+      nl.appendChild(cm);
+    });
+    card.appendChild(nl);
+  } else if(dtab==='suplementos'){
+    // Suplementos del día
+    const sl=h('div',{style:{padding:'12px 16px 16px'}});
+    sl.appendChild(txt('Stack del día — en orden de toma:',{fontSize:11,color:'#555',marginBottom:10,fontWeight:600}));
+    // ordenar por momento del día
+    const ordered=[...suplDia];
+    ordered.forEach((s,i)=>{
+      const sc=h('div',{style:{marginBottom:10,padding:'12px',background:'#0d0d0d',borderRadius:12,border:`1px solid ${s.color}33`}});
+      sc.appendChild(h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:4}},[
+        txt(s.n,{fontSize:13,fontWeight:800,color:'#fff',flex:1}),
+        txt(s.cantidad,{fontSize:10,background:`${s.color}22`,color:s.color,padding:'2px 7px',borderRadius:5,whiteSpace:'nowrap',marginLeft:8,flexShrink:0}),
+      ]));
+      sc.appendChild(txt('⏰ '+s.cuando,{fontSize:11,color:s.color,marginBottom:4}));
+      sc.appendChild(txt('📋 '+s.como,{fontSize:11,color:'#888',lineHeight:1.5,marginBottom:4}));
+      sc.appendChild(txt('✅ '+s.por,{fontSize:11,color:'#666',lineHeight:1.5}));
+      sl.appendChild(sc);
+    });
+    card.appendChild(sl);
+  }
+
+  wrap.appendChild(card);
+
+  // Stats semana mini
+  const stats=calcStats();
+  const sc=h('div',{cls:'card'});
+  sc.appendChild(txt('SEMANA ACTUAL',{fontSize:11,color:'#555',fontWeight:700,letterSpacing:2,textTransform:'uppercase',marginBottom:10}));
+  const gr=h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8}});
+  [['🍑','Glúteos',stats.gluteos],['🏋','Espalda',stats.espalda],['💪','Core',stats.core]].forEach(([em,lbl,val])=>{
+    const cell=h('div',{style:{background:'#0d0d0d',borderRadius:10,padding:'10px 8px',textAlign:'center'}});
+    cell.appendChild(txt(em,{fontSize:18}));
+    cell.appendChild(txt(val,{fontSize:16,fontWeight:900,color:col}));
+    cell.appendChild(txt(lbl,{fontSize:9,color:'#555',marginTop:1}));
+    gr.appendChild(cell);
+  });
+  sc.appendChild(gr);wrap.appendChild(sc);
+}
+
+function mkEj(ej,idx,di,color,last){
+  const done=isDone(di,idx);
+  const row=h('div',{
+    style:{display:'flex',gap:10,alignItems:'flex-start',padding:'11px 0',borderBottom:last?'none':'1px solid #181818',cursor:'pointer',opacity:done?.5:1},
+    onClick:()=>toggle(di,idx)
+  },[
+    h('div',{style:{width:24,height:24,borderRadius:8,flexShrink:0,marginTop:1,border:done?`2px solid ${color}`:'2px solid #2a2a2a',background:done?color:'transparent',display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:900,color:'#000',transition:'all .2s'}},done?'✓':''),
+    h('div',{style:{flex:1}},[
+      txt(ej.n,{fontWeight:700,fontSize:13,color:done?'#555':'#fff',textDecoration:done?'line-through':'none'}),
+      h('div',{style:{display:'flex',gap:5,marginTop:3,flexWrap:'wrap'}},[
+        ...(ej.s&&ej.s!=='—'?[h('span',{cls:'tag',style:{background:'#1a1a1a',color:'#888'}},ej.s+' series')]:[]),
+        h('span',{cls:'tag',style:{background:color+'22',color:color}},ej.r),
+        ...(ej.t?[h('span',{cls:'tag',style:{background:(TC[ej.t]||'#888')+'18',color:TC[ej.t]||'#888'}},ej.t)]:[]),
+      ]),
+      ...(ej.nota?[txt('💡 '+ej.nota,{fontSize:11,color:'#555',marginTop:3,lineHeight:1.4})]:[]),
+    ]),
+  ]);
+  return row;
+}
+
+// ── SEMANA ─────────────────────────────────────────────────────────────────
+function renderSemana(wrap){
+  PLAN.forEach((d,i)=>{
+    const{c,t,pct}=getProg(i);const skip=!!ST.skipped[wk+'-'+i];const adj=ST.adj[wk+'-'+i];
+    const card=h('div',{
+      style:{background:'#111',border:`1px solid ${skip?'#FF6B6B22':pct===100?'#1DD1A133':'#1e1e1e'}`,borderRadius:14,padding:'12px 14px',marginBottom:8,cursor:'pointer',display:'flex',gap:12,alignItems:'center'},
+      onClick:()=>{DA=i;TAB='hoy';render();}
+    },[
+      h('div',{style:{width:40,height:40,borderRadius:11,background:d.c+'18',border:`1px solid ${d.c}33`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,flexShrink:0}},skip?'❌':pct===100&&d.r?'✅':d.e),
+      h('div',{style:{flex:1}},[
+        h('div',{style:{display:'flex',justifyContent:'space-between'}},[
+          txt(d.dia,{fontWeight:700,fontSize:13,color:skip?'#555':'#fff'}),
+          txt(skip?'Saltado':c+'/'+t,{fontSize:11,color:d.c}),
+        ]),
+        txt(d.tipo,{fontSize:11,color:'#666',marginBottom:4}),
+        ...(!skip&&t>0?[h('div',{cls:'pb'},[h('div',{cls:'pf',style:{width:pct+'%',background:d.c}})])]:[]),
+        ...(adj?[txt('🔄 '+adj.msg,{fontSize:10,color:'#FF9F43',marginTop:3})]:[]),
+      ]),
+    ]);
+    wrap.appendChild(card);
+  });
+}
+
+// ── NUTRICIÓN GENERAL ──────────────────────────────────────────────────────
+function renderNutricionGeneral(wrap){
+  wrap.appendChild(h('div',{cls:'card',style:{border:'1px solid #FF9F4333'}},[
+    txt('⚡ Principios que nunca cambian',{fontSize:12,color:'#FF9F43',fontWeight:700,marginBottom:8}),
+    ...['🥚 Proteína en cada comida: huevo, atún, tofu, legumbres','🥗 Mitad del plato: verduras siempre','🍚 Carbos antes de entrenar. Menos carbos los días de descanso','💧 2-2.5 litros de agua al día — más en gym y baile','🚫 Reducir: azúcar, harinas blancas, alcohol, ultraprocesados','🥛 Prefiere leche vegetal, queso blanco. Lácteos mejor al mediodía'].map((p,i,arr)=>
+      txt(p,{fontSize:12,color:'#bbb',padding:'6px 0',borderBottom:i<arr.length-1?'1px solid #181818':'none',lineHeight:1.5})
+    ),
+  ]));
+  wrap.appendChild(h('div',{cls:'card',style:{border:'1px solid #54A0FF33'}},[
+    txt('💡 Pst: Para ver la nutrición exacta de cada día, abre ese día en la pestaña Hoy y toca Nutrición.',{fontSize:12,color:'#54A0FF',lineHeight:1.6}),
+  ]));
+  PLAN.forEach((d,i)=>{
+    const nd=getNutricionDia(i);
+    const open=EXPM===i;
+    const btn=h('button',{
+      style:{width:'100%',background:'#111',border:open?`1px solid ${d.c}44`:'1px solid #1e1e1e',borderRadius:open?'14px 14px 0 0':14,padding:'12px 14px',display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:open?0:8},
+      onClick:()=>{EXPM=open?null:i;render();}
+    },[
+      h('div',{style:{display:'flex',gap:8,alignItems:'center'}},[
+        txt(d.e,{fontSize:18}),
+        h('div',null,[txt(d.dia,{fontWeight:700,color:'#fff',fontSize:13}),txt(nd.titulo,{fontSize:10,color:d.c,marginTop:1})]),
+      ]),
+      txt(open?'▲':'▼',{color:d.c,fontSize:12}),
+    ]);
+    wrap.appendChild(btn);
+    if(open){
+      const panel=h('div',{style:{background:'#0d0d0d',border:`1px solid ${d.c}33`,borderTop:'none',borderRadius:'0 0 14px 14px',padding:'12px 14px',marginBottom:8}});
+      panel.appendChild(txt('💡 '+nd.tip,{fontSize:11,color:'#888',marginBottom:10,lineHeight:1.5,paddingBottom:8,borderBottom:'1px solid #181818'}));
+      nd.comidas.forEach(c=>{
+        panel.appendChild(h('div',{style:{marginBottom:8}},[
+          h('div',{style:{display:'flex',gap:6,alignItems:'center',marginBottom:2}},[txt(c.e,{fontSize:14}),txt(c.t,{fontSize:11,fontWeight:700,color:'#fff'})]),
+          txt(c.d,{fontSize:11,color:'#bbb',paddingLeft:20,lineHeight:1.5}),
+        ]));
+      });
+      wrap.appendChild(panel);
+    }
+  });
+}
+
+// ── SUPLEMENTOS GENERAL ────────────────────────────────────────────────────
+function renderSuplGeneral(wrap){
+  wrap.appendChild(h('div',{cls:'card',style:{border:'1px solid #5F27CD33',marginBottom:12}},[
+    txt('💊 Guía de suplementos',{fontSize:13,fontWeight:800,color:'#fff',marginBottom:6}),
+    txt('Cada día tiene su stack exacto. Abre ese día → Suplementos para ver qué tomar y a qué hora. Aquí el resumen global:',{fontSize:12,color:'#888',lineHeight:1.6}),
+  ]));
+
+  // Resumen de cada suplemento
+  [
+    {n:'Proteína vegetal en polvo',cant:'25-30g (1 scoop)',siempre:'Post-entreno o post-baile',desc:'La ventana anabólica son los primeros 30 min después de entrenar. Mezcla con agua o leche vegetal. No la tomes en días de descanso completo (domingo) salvo que no hayas llegado a tu proteína del día con comida.',color:'#1DD1A1',u:3},
+    {n:'Creatina monohidratada',cant:'5g diarios',siempre:'Con el desayuno — todos los días',desc:'Esta SÍ se toma todos los días, incluyendo sábado y domingo. No depende de si entrenas o no. Funciona por saturación acumulada. Sin esta constancia no funciona. Mezcla en agua o leche vegetal.',color:'#FF6B6B',u:3},
+    {n:'Colágeno + vitamina C',cant:'10g colágeno + 1g vit C',siempre:'Al levantarte, en ayunas',desc:'Todos los días. El ayuno es clave para su absorción. Disuelve en agua tibia antes de desayunar. Mejora la piel, reduce celulitis y fortalece la espalda y articulaciones.',color:'#FF9F43',u:2},
+    {n:'Omega-3 (algas)',cant:'1-2 cápsulas de 1g',siempre:'Con el almuerzo',desc:'Todos los días. Con comida y grasa para mejor absorción y para que no repita. Reduce inflamación muscular y ayuda a quemar grasa.',color:'#54A0FF',u:2},
+    {n:'Magnesio glicinato',cant:'300-400mg',siempre:'30 min antes de dormir',desc:'Todos los días. El glicinato no da sueño pesado, solo mejora la calidad. Los músculos crecen mientras duermes — este suplemento potencia eso.',color:'#5F27CD',u:1},
+  ].forEach(s=>{
+    const open=EXPS===s.n;
+    const card=h('div',{style:{marginBottom:8}});
+    const btn=h('button',{
+      style:{width:'100%',background:'#111',border:open?`1px solid ${s.color}44`:'1px solid #1e1e1e',borderRadius:open?'14px 14px 0 0':14,padding:'12px 14px',display:'flex',justifyContent:'space-between',alignItems:'center'},
+      onClick:()=>{EXPS=open?null:s.n;render();}
+    },[
+      h('div',{style:{flex:1,textAlign:'left'}},[
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}},[
+          txt(s.n,{fontWeight:800,fontSize:13,color:'#fff'}),
+          txt('⭐'.repeat(s.u),{fontSize:11}),
+        ]),
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},[
+          h('span',{cls:'tag',style:{background:s.color+'22',color:s.color}},s.cant),
+          h('span',{cls:'tag',style:{background:'#1a1a1a',color:'#888'}},s.siempre),
+        ]),
+      ]),
+      txt(open?'▲':'▼',{color:s.color,fontSize:12,marginLeft:8,flexShrink:0}),
+    ]);
+    card.appendChild(btn);
+    if(open){
+      const panel=h('div',{style:{background:'#0d0d0d',border:`1px solid ${s.color}33`,borderTop:'none',borderRadius:'0 0 14px 14px',padding:'12px 14px'}});
+      panel.appendChild(txt(s.desc,{fontSize:12,color:'#aaa',lineHeight:1.7}));
+      card.appendChild(panel);
+    }
+    wrap.appendChild(card);
+  });
+}
+
+// ── PROGRESO ───────────────────────────────────────────────────────────────
+function renderProgreso(wrap){
+  // Peso
+  const pc=h('div',{cls:'card',style:{border:'1px solid #1DD1A133'}});
+  const ph=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}});
+  ph.appendChild(txt('📏 Mi peso',{fontSize:13,fontWeight:700,color:'#1DD1A1'}));
+  ph.appendChild(h('button',{style:{background:'#1DD1A122',border:'1px solid #1DD1A1',borderRadius:8,color:'#1DD1A1',padding:'4px 10px',fontSize:11},onClick:()=>{SHOWP=!SHOWP;render();}},'+ Añadir'));
+  pc.appendChild(ph);
+  if(SHOWP){
+    const pr=h('div',{style:{display:'flex',gap:8,marginBottom:10}});
+    const inp=h('input',{type:'number',placeholder:'Kg',style:{flex:1,background:'#1a1a1a',border:'1px solid #2a2a2a',borderRadius:8,padding:'8px 10px',color:'#fff',fontSize:13,outline:'none'}});
+    pr.appendChild(inp);
+    pr.appendChild(h('button',{style:{background:'#1DD1A1',borderRadius:8,color:'#000',padding:'8px 14px',fontSize:12,fontWeight:700},onClick:()=>{
+      if(!inp.value)return;
+      ST.peso.push({f:new Date().toLocaleDateString('es'),v:parseFloat(inp.value)});
+      saveSt();SHOWP=false;render();
+    }},'Guardar'));
+    pc.appendChild(pr);
+  }
+  if(!ST.peso.length)pc.appendChild(txt('Registra tu peso cada semana 📈',{fontSize:12,color:'#333',textAlign:'center',padding:'10px 0'}));
+  ST.peso.forEach((p,i)=>{
+    const row=h('div',{style:{display:'flex',justifyContent:'space-between',padding:'7px 0',borderBottom:'1px solid #181818',fontSize:12}});
+    row.appendChild(txt(p.f,{color:'#666'}));
+    const vs=h('span',{style:{color:'#1DD1A1',fontWeight:700}});vs.textContent=p.v+' kg';
+    if(i>0){const diff=p.v-ST.peso[i-1].v;const sp=document.createElement('span');sp.style.cssText=`font-size:10px;margin-left:5px;color:${diff<0?'#1DD1A1':'#FF6B6B'}`;sp.textContent='('+(diff<0?'▼':'▲')+Math.abs(diff.toFixed(1))+')';vs.appendChild(sp);}
+    row.appendChild(vs);pc.appendChild(row);
+  });
+  wrap.appendChild(pc);
+
+  // Fotos
+  const fc=h('div',{cls:'card',style:{border:'1px solid #FF9F4333'}});
+  const fh=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}});
+  fh.appendChild(txt('📸 Fotos de progreso',{fontSize:13,fontWeight:700,color:'#FF9F43'}));
+  const fi=h('input',{type:'file',accept:'image/*',style:{display:'none'}});
+  fi.addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{ST.fotos.push({f:new Date().toLocaleDateString('es'),s:ev.target.result});saveSt();render();};r.readAsDataURL(f);});
+  fc.appendChild(fi);
+  fh.appendChild(h('button',{style:{background:'#FF9F4322',border:'1px solid #FF9F43',borderRadius:8,color:'#FF9F43',padding:'4px 10px',fontSize:11},onClick:()=>fi.click()},'+ Foto'));
+  fc.appendChild(fh);
+  fc.appendChild(txt('Cada 2 semanas · misma ropa · misma luz',{fontSize:11,color:'#555',marginBottom:8}));
+  if(!ST.fotos||!ST.fotos.length)fc.appendChild(txt('Sube tu primera foto 💪',{fontSize:12,color:'#333',textAlign:'center',padding:'10px 0'}));
+  else{
+    const g=h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}});
+    ST.fotos.forEach(f=>{
+      const w=h('div',{style:{borderRadius:10,overflow:'hidden',position:'relative'}});
+      const im=document.createElement('img');im.src=f.s;im.alt='';im.style.cssText='width:100%;aspect-ratio:3/4;object-fit:cover;display:block';
+      w.appendChild(im);w.appendChild(h('div',{style:{position:'absolute',bottom:0,left:0,right:0,background:'linear-gradient(transparent,rgba(0,0,0,.75))',padding:'5px 7px',fontSize:10,color:'#fff'}},f.f));
+      g.appendChild(w);
+    });
+    fc.appendChild(g);
+  }
+  wrap.appendChild(fc);
+
+  // Timeline
+  const tl=h('div',{cls:'card'});
+  tl.appendChild(txt('QUÉ ESPERAR',{fontSize:11,color:'#555',fontWeight:700,letterSpacing:2,textTransform:'uppercase',marginBottom:10}));
+  [['1-2','Más energía, menos hinchazón, mejor humor'],['3-4','Ropa empieza a quedar diferente, abdomen más firme'],['5-8','Espalda más definida, glúteos con forma visible'],['8-12','Transformación real: postura, abdomen, nalgas 🔥']].forEach(([s,r],i,arr)=>{
+    const row=h('div',{style:{display:'flex',gap:10,marginBottom:i<arr.length-1?10:0}});
+    const dot=h('div',{style:{display:'flex',flexDirection:'column',alignItems:'center'}});
+    dot.appendChild(h('div',{style:{width:8,height:8,borderRadius:'50%',background:COLS[DA],flexShrink:0}}));
+    if(i<arr.length-1)dot.appendChild(h('div',{style:{width:1,flex:1,background:'#1e1e1e',marginTop:3}}));
+    row.appendChild(dot);
+    const info=h('div',{style:{paddingBottom:6}});
+    info.appendChild(txt('Semana '+s,{fontSize:10,color:COLS[DA],fontWeight:700}));
+    info.appendChild(txt(r,{fontSize:12,color:'#aaa'}));
+    row.appendChild(info);tl.appendChild(row);
+  });
+  wrap.appendChild(tl);
+
+  const tips=h('div',{cls:'card',style:{border:'1px solid #FF6B6B22'}});
+  tips.appendChild(txt('🔥 Recuérdalo',{fontSize:12,fontWeight:700,color:'#FF6B6B',marginBottom:8}));
+  ['Resultados reales con constancia, no con prisa','La joroba mejora en 4-8 semanas con los ejercicios de postura diaria','Los glúteos crecen con peso progresivo y buen descanso','8h de sueño = más resultados que cualquier suplemento','No eres fea. Estás en proceso. Eso es increíblemente poderoso 💪'].forEach(t=>{
+    tips.appendChild(txt(t,{fontSize:12,color:'#888',padding:'5px 0 5px 10px',borderLeft:'2px solid #FF6B6B33',marginBottom:5,lineHeight:1.5}));
+  });
+  wrap.appendChild(tips);
+  wrap.appendChild(h('div',{style:{height:20}}));
+}
+
+render();
+</script>
+</body>
+</html>
